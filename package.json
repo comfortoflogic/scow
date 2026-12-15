@@ -1,0 +1,82 @@
+{
+  "name": "@comfortoflogic/scow",
+  "version": "0.1.0",
+  "description": "Dependency-free copy-on-write updates for immutable TypeScript state.",
+  "keywords": [
+    "copy-on-write",
+    "cow",
+    "immutable",
+    "patches",
+    "reconcile",
+    "state",
+    "typescript"
+  ],
+  "homepage": "https://github.com/comfortoflogic/scow#readme",
+  "bugs": {
+    "url": "https://github.com/comfortoflogic/scow/issues"
+  },
+  "license": "MIT",
+  "author": "Arkadiusz Jasiński",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/comfortoflogic/scow.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "scow-v8": "./dist/v8/index.mjs",
+      "secure-cow-v8": "./dist/v8/index.mjs",
+      "default": "./dist/index.mjs"
+    },
+    "./immer": {
+      "types": "./dist/immer.d.mts",
+      "scow-v8": "./dist/v8/immer.mjs",
+      "secure-cow-v8": "./dist/v8/immer.mjs",
+      "default": "./dist/immer.mjs"
+    },
+    "./compiled-runtime": {
+      "types": "./dist/compiled-runtime.d.mts",
+      "scow-v8": "./dist/v8/compiled-runtime.mjs",
+      "secure-cow-v8": "./dist/v8/compiled-runtime.mjs",
+      "default": "./dist/compiled-runtime.mjs"
+    },
+    "./compiler": {
+      "types": "./dist/compiler.d.mts",
+      "default": "./dist/compiler.mjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vp pack",
+    "dev": "vp pack --watch",
+    "test": "vp pack && vp test && vp run portable",
+    "typecheck": "vp exec tsc --noEmit -p tsconfig.json",
+    "check": "vp check",
+    "docs:dev": "vp -C docs run dev",
+    "docs:build": "vp -C docs run build",
+    "changeset": "vp exec changeset",
+    "version-packages": "vp exec changeset version && vp fmt",
+    "release": "vp pack && vp exec changeset publish",
+    "prepare": "vp config --no-agent",
+    "prepublishOnly": "vp pack"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/core": "^0.18.5",
+    "@changesets/changelog-github": "^2.0.1",
+    "@changesets/cli": "^3.1.0",
+    "@types/node": "^26.6.5",
+    "publint": "^0.3.25",
+    "typescript": "^7.0.2",
+    "vite-plus": "^1.9.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

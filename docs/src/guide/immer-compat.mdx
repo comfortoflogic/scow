@@ -1,0 +1,109 @@
+import { Prompt } from '@rspress/core/theme';
+
+export const IMMER_MIGRATION_PROMPT = [
+  'Migrate this project from `immer` to `@comfortoflogic/scow`:',
+  '1. Install `@comfortoflogic/scow` using the project package manager and remove `immer` from dependencies.',
+  "2. Replace imports from `'immer'` with `'@comfortoflogic/scow/immer'` (`produce`, `produceWithPatches`, `applyPatches`, `current`, `nothing`, `Immer`, `setAutoFreeze`, `enableMapSet`, `enablePatches`, `isDraft`, `Draft`).",
+  '3. Audit any uses of `original()` (unsupported by design; read from the base state or `current(draft)`), `immerable` custom classes, or `.hasOwnProperty()` on state records (replace with `Object.hasOwn(obj, key)` since scow records have null prototypes).',
+  "4. If targeting V8 with Vite, append `'scow-v8'` to `resolve.conditions` alongside `defaultClientConditions`.",
+  '5. Run the test suite and typechecker to confirm everything passes.',
+].join('\n');
+
+# Immer Compatibility
+
+The optional `@comfortoflogic/scow/immer` subpath provides a drop-in migration layer for Immer codebases without adding any bytes to the core `@comfortoflogic/scow` entry point.
+
+## Migrate with an AI agent
+
+<Prompt
+  title="Migrate from Immer to @comfortoflogic/scow"
+  description="One-click copy for Claude Code, Codex, Cursor, or Copilot"
+  defaultCollapsed={false}
+  prompt={IMMER_MIGRATION_PROMPT}
+/>
+
+## Drop-in usage
+
+Swap your import from `'immer'` to `'@comfortoflogic/scow/immer'`:
+
+```ts
+import {
+  produce,
+  produceWithPatches,
+  applyPatches,
+  current,
+  nothing,
+  enableMapSet,
+  enablePatches,
+  Immer,
+} from '@comfortoflogic/scow/immer';
+
+enableMapSet(); // No-op (always enabled)
+enablePatches(); // No-op (always enabled)
+
+const initial = { todos: [{ id: 1, done: false }], filter: 'all' };
+
+// Direct produce (auto-admits plain objects; autoFreeze defaults to true to match Immer)
+const s1 = produce(initial, (draft) => {
+  draft.todos.push({ id: 2, done: false });
+  // Safe detached plain copy for debugging or selectors
+  console.log(current(draft).todos.length);
+});
+
+// Curried produce (React setState & Redux reducers)
+type Action = { type: 'toggle'; id: number };
+const reducer = produce((draft: typeof initial, action: Action) => {
+  const todo = draft.todos.find((t) => t.id === action.id);
+  if (todo) todo.done = !todo.done;
+}, initial);
+
+const s2 = reducer(s1, { type: 'toggle', id: 1 });
+
+// Returning `nothing` replaces the root state with `undefined`
+const cleared = produce(s2, () => nothing);
+```
+
+## Immer patches + `scow` upgrades
+
+`produceWithPatches` returns Immer's `[nextState, patches, inversePatches]` tuple using `{ op: 'add' | 'replace' | 'remove', path, value }` patches. `applyPatches` accepts Immer patches **and** optionally supports `scow`'s `{ authorize, schema, signal, autoFreeze }` options:
+
+```ts
+const [s3, patches, inversePatches] = produceWithPatches(s2, (draft) => {
+  draft.filter = 'done';
+});
+
+const synced = applyPatches(s2, patches, {
+  authorize: (patch) => patch.path[0] === 'filter',
+  // Pass any Standard Schema v1 validator (Zod, Valibot, ArkType, etc.)
+  schema: todoSchema,
+});
+
+const undone = applyPatches(synced, inversePatches);
+```
+
+## Shared ownership with core `scow`
+
+`@comfortoflogic/scow/immer` shares the same default store as `@comfortoflogic/scow` (including under the `scow-v8` condition):
+
+- The first `produce(rawObject, recipe)` admits the input once (without mutating or freezing the caller's raw input).
+- Every subsequent `produce()` call recognizes the owned snapshot (`isSnapshot(s1) === true`) and runs directly on `scow`'s fast copy-on-write path.
+- You can freely pass state produced by `/immer` into core `reconcile()` and `diff()`.
+
+## Freezing & isolated instances
+
+- Default `autoFreeze` in `/immer` is **`true`** (matching Immer 11.x). Call `setAutoFreeze(false)` for unfrozen speed, or construct an isolated instance with custom limits:
+
+```ts
+const fastImmer = new Immer({ autoFreeze: false, maxArrayLength: 10_000 });
+const next = fastImmer.produce(initial, (draft) => {
+  draft.filter = 'active';
+});
+```
+
+## Security differences from Immer
+
+The `/immer` layer preserves all `scow` security boundaries:
+
+- **Rejected inputs:** `__proto__`, `constructor`, `prototype`, symbol keys, getter/setter accessors, cycles, sparse arrays, and custom class instances (`immerable` is not supported).
+- **No `original()`:** Intentionally omitted so helper code inside a recipe cannot escape back to raw backing objects. Use `current(draft)` for a safe detached plain copy.
+- **Revocable drafts:** Every draft proxy is revoked on exit or error.

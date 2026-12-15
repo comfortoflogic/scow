@@ -1,0 +1,7 @@
+node_modules
+dist
+.vite-hooks/_
+docs/doc_build
+docs/.rspress
+*.log
+.DS_Store

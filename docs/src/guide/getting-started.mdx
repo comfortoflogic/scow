@@ -1,0 +1,101 @@
+import { PackageManagerTabs, Prompt } from '@rspress/core/theme';
+import { INSTALL_PROMPT } from '../../theme/index';
+
+# Getting Started
+
+`@comfortoflogic/scow` is a dependency-free, security-oriented TypeScript copy-on-write engine for immutable application state.
+
+## Installation
+
+<PackageManagerTabs command="install @comfortoflogic/scow" />
+
+Requires ES2022+ ESM (Node 20+, Bun, Deno, or modern browsers). No runtime dependencies or Node built-ins are required.
+
+## Install with an AI agent
+
+<Prompt
+  title="Install @comfortoflogic/scow"
+  description="One-click copy for Claude Code, Codex, Cursor, or Copilot"
+  defaultCollapsed={false}
+  prompt={INSTALL_PROMPT}
+/>
+
+## Core workflow
+
+1. **Admit** external plain data once with `snapshot(input)` (detaches from caller references and registers private ownership).
+2. **Update** owned snapshots with `produce(base, draft => { ... })` (mutates a revocable draft synchronously; untouched branches keep exact reference identity).
+
+```ts
+import { snapshot, produce } from '@comfortoflogic/scow';
+
+interface AppState {
+  user: { name: string; role: string };
+  cart: { sku: string; qty: number }[];
+  settings: { theme: 'light' | 'dark' };
+}
+
+const initial = snapshot<AppState>({
+  user: { name: 'Ada', role: 'admin' },
+  cart: [
+    { sku: 'book', qty: 1 },
+    { sku: 'pen', qty: 2 },
+  ],
+  settings: { theme: 'dark' },
+});
+
+const updated = produce(initial, (draft) => {
+  draft.user.name = 'Grace';
+  draft.cart[0]!.qty += 1;
+});
+
+// Original snapshot is untouched
+console.assert(initial.user.name === 'Ada');
+console.assert(updated.user.name === 'Grace');
+
+// Untouched branches share exact identity
+console.assert(updated.settings === initial.settings);
+console.assert(updated.cart[1] === initial.cart[1]);
+```
+
+## No-op identity
+
+Writing the same value (or reverting a write within a recipe) returns the exact original snapshot reference:
+
+```ts
+const same = produce(updated, (draft) => {
+  draft.user.name = 'Grace';
+});
+console.assert(same === updated);
+```
+
+## Runtime freezing (`autoFreeze`)
+
+In `@comfortoflogic/scow`, `autoFreeze` defaults to `false` for fast updates without `Object.freeze` overhead — compile-time `Snapshot<T>` readonly types, private ownership, null-prototype records, and revocable drafts always apply.
+
+Enable runtime deep freezing per engine or per call when desired:
+
+```ts
+import { createCow, produce } from '@comfortoflogic/scow';
+
+// Per-engine default
+const frozenCow = createCow({ autoFreeze: true });
+const s1 = frozenCow.snapshot({ count: 1 });
+console.assert(Object.isFrozen(s1) === true);
+
+// Or per call on the default engine
+const s2 = produce(
+  updated,
+  (draft) => {
+    draft.user.role = 'owner';
+  },
+  { autoFreeze: true },
+);
+console.assert(Object.isFrozen(s2) === true);
+```
+
+## Data model notes
+
+- **Supported scalars:** `null`, `undefined`, booleans, finite numbers (including `-0`), strings.
+- **Supported containers (`snapshot`):** dense ordinary arrays and plain records (`Object.prototype` or `null` prototype, own enumerable data properties only). Use `create()` for native `Map` and `Set`.
+- **Null-prototype records:** Published records have `Object.getPrototypeOf(record) === null`. Prefer `Object.hasOwn(record, key)` over `record.hasOwnProperty(key)`.
+- **Recipe rules:** Recipes must be synchronous and return `undefined` (use block bodies `{ ... }`). Every draft proxy is revoked when the recipe exits or throws.

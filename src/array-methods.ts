@@ -1,0 +1,45 @@
+// Draft array methods come from the trusted realm. No lookup is dispatched
+// through the original array's prototype when a caller reads a draft.
+export const arrayMethods = new Map<PropertyKey, Function>();
+for (const key of [
+  'at',
+  'concat',
+  'copyWithin',
+  'entries',
+  'every',
+  'fill',
+  'filter',
+  'find',
+  'findIndex',
+  'findLast',
+  'findLastIndex',
+  'flat',
+  'flatMap',
+  'forEach',
+  'includes',
+  'indexOf',
+  'join',
+  'keys',
+  'lastIndexOf',
+  'map',
+  'pop',
+  'push',
+  'reduce',
+  'reduceRight',
+  'reverse',
+  'shift',
+  'slice',
+  'some',
+  'sort',
+  'splice',
+  'toReversed',
+  'toSorted',
+  'toSpliced',
+  'unshift',
+  'values',
+  'with',
+  Symbol.iterator,
+]) {
+  const fn = Object.getOwnPropertyDescriptor(Array.prototype, key)?.value;
+  if (typeof fn === 'function') arrayMethods.set(key, fn);
+}
